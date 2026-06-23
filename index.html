@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>현장 실무용 견적 비교 시스템 (PC 최적화)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Mono:wght@400;500;700&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        .font-mono-custom {
+            font-family: 'Fira Mono', monospace;
+        }
+        /* 음수 입력 방지 및 숫자 입력창 상하 화살표 제거 (PC 브라우저 가독성 극대화) */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+            appearance: textfield;
+        }
+        /* 프린트 가로 용지 맞춤 최적화 */
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 8mm 6mm;
+            }
+            body {
+                background-color: #fff !important;
+                color: #000 !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            .no-print { display: none !important; }
+            .print-full { 
+                width: 100% !important; 
+                max-width: 100% !important; 
+                box-shadow: none !important; 
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .overflow-x-auto {
+                overflow: visible !important;
+            }
+            section {
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            table {
+                width: 100% !important;
+                min-width: 100% !important;
+                table-layout: fixed !important;
+                font-size: 10px !important;
+                border-collapse: collapse !important;
+            }
+            /* 인쇄 시 검정 실선 테두리 강제 설정 */
+            table, th, td {
+                border: 1px solid #475569 !important;
+            }
+            th, td {
+                padding: 6px 4px !important;
+                word-break: break-all !important;
+                white-space: normal !important;
+            }
+            /* 인쇄 시 인풋 박스 테두리 제거하여 일반 텍스트화 */
+            input[type="number"], input[type="text"] {
+                border: none !important;
+                background: transparent !important;
+                box-shadow: none !important;
+                text-align: right !important;
+                padding: 0 !important;
+                font-weight: bold !important;
+                color: #000 !important;
+            }
+            /* 인쇄 시 대비율 강하게 노출 */
+            .print-contrast {
+                color: #000 !important;
+                font-weight: 800 !important;
+                font-size: 9.5px !important;
+            }
+            tr {
+                page-break-inside: avoid;
+                page-break-after: auto;
+            }
+        }
+        /* 스크롤바 디자인 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- 상단 헤더 (no-print) -->
+    <header class="bg-slate-900 text-white px-6 py-2.5 flex justify-between items-center shrink-0 shadow-md no-print z-10">
+        <div class="flex items-center space-x-3">
+            <button onclick="toggleSidebar()" class="bg-slate-800 hover:bg-slate-700 p-2 rounded-lg text-slate-300 transition-colors mr-1" title="워크스페이스 확대 / 사이드바 접기">
+                <i class="fa-solid fa-bars text-base"></i>
+            </button>
+            <div class="bg-blue-600 p-2 rounded-lg">
+                <i class="fa-solid fa-calculator text-base text-white"></i>
+            </div>
+            <div>
+                <h1 class="text-base font-black tracking-tight flex items-center">
+                    <span>현장 실무용 견적 비교 시스템</span>
+                    <span class="ml-2 px-2 py-0.5 bg-blue-500/20 text-blue-400 text-[10px] rounded-full border border-blue-500/30 font-mono-custom">AI PRO V2.5</span>
+                </h1>
+                <p class="text-[10px] text-slate-400 font-medium">대화면 PC 해상도 최적화 • 설계단가 실시간 수정 • 음수 전면 방지 필터</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button onclick="openImportModal()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded text-xs font-semibold transition flex items-center space-x-1" title="엑셀에서 바로 복사 붙여넣기">
+                <i class="fa-solid fa-file-import"></i>
+                <span>대량 품목 업로드</span>
+            </button>
+            <button onclick="loadSampleData()" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded text-xs font-semibold transition flex items-center space-x-1">
+                <i class="fa-solid fa-database"></i>
+                <span>샘플 로드</span>
+            </button>
+            <button onclick="clearAllData()" class="bg-rose-700 hover:bg-rose-600 text-white px-3 py-1.5 rounded text-xs font-semibold transition flex items-center space-x-1">
+                <i class="fa-solid fa-trash-can"></i>
+                <span>전체 초기화</span>
+            </button>
+            <button onclick="window.print()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded text-xs font-bold transition flex items-center space-x-1" title="비교표만 용지 맞춤 출력">
+                <i class="fa-solid fa-print"></i>
+                <span>비교표 인쇄 / PDF 저장</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 컨테이너 (좌우 레이아웃) -->
+    <div class="flex flex-1 overflow-hidden h-full relative">
+        
+        <!-- [좌측 사이드바 영역] (no-print) -->
+        <aside id="sidebar" class="w-80 bg-white border-r border-slate-200 flex flex-col shrink-0 no-print transition-all duration-300 ease-in-out relative z-10">
+            <!-- 현장 정보 세팅 -->
+            <div class="p-4 border-b border-slate-200 bg-slate-50/70">
+                <h2 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center">
+                    <i class="fa-solid fa-building-user mr-1.5 text-blue-600"></i>현장 정보 설정
+                </h2>
+                <div class="space-y-2">
+                    <div>
+                        <label class="block text-[10px] text-slate-500 font-bold mb-0.5">공사/프로젝트명</label>
+                        <input type="text" id="projectName" oninput="saveProjectInfo()" placeholder="예) 강릉 스마트시티 신축공사" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-500 font-bold mb-0.5">담당 실무자</label>
+                        <input type="text" id="projectManager" oninput="saveProjectInfo()" placeholder="예) 김민재 과장" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 품목 단일 추가 폼 -->
+            <div class="p-4 border-b border-slate-200">
+                <h2 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center">
+                    <i class="fa-solid fa-circle-plus mr-1.5 text-blue-600"></i>신규 품목/공종 등록
+                </h2>
+                <form id="itemForm" onsubmit="handleAddItem(event)" class="space-y-2">
+                    <input type="text" id="newItemName" placeholder="품목명 또는 공종명 입력" required class="w-full px-3 py-2 text-xs border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <input type="text" id="newItemSpec" placeholder="규격/사양 (예: SD400 D19)" class="w-full px-3 py-2 text-xs border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[9px] text-slate-400 mb-0.5">수량</label>
+                            <input type="number" id="newItemQty" placeholder="0" min="0.01" step="any" required class="w-full px-3 py-2 text-xs border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[9px] text-slate-400 mb-0.5">설계단가</label>
+                            <input type="text" id="newItemDesignPrice" placeholder="0" oninput="handleSimplePriceInput(this)" required class="w-full px-3 py-2 text-xs border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold">
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded text-xs font-bold transition flex items-center justify-center space-x-1 shadow-sm">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>품목 즉시 추가</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- 품목 리스트 및 검색 -->
+            <div class="flex-1 flex flex-col overflow-hidden">
+                <div class="p-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                    <span class="text-[11px] font-bold text-slate-500">품목 목록 (<span id="itemCount">0</span>)</span>
+                    <button onclick="exportToCSV()" class="text-[11px] text-blue-600 hover:text-blue-800 font-bold flex items-center space-x-1">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span>Excel 저장</span>
+                    </button>
+                </div>
+                <!-- 검색 -->
+                <div class="px-3 py-2 bg-slate-100/50 border-b border-slate-200">
+                    <div class="relative">
+                        <input type="text" id="searchKeyword" oninput="updateUI()" placeholder="품목 실시간 필터링..." class="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                    </div>
+                </div>
+                <!-- 스크롤 리스트 -->
+                <ul id="itemList" class="divide-y divide-slate-100 overflow-y-auto flex-1">
+                    <!-- 리스트 동적 렌더링 -->
+                </ul>
+            </div>
+        </aside>
+
+        <!-- [우측 메인 작업 영역] (PC 최적화 와이드 뷰포트 구성) -->
+        <main class="flex-1 bg-slate-50 p-5 overflow-y-auto print-full flex flex-col z-0">
+            
+            <!-- (화면용 대시보드 카드) (no-print) -->
+            <section class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-5 no-print">
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between hover:shadow-md transition">
+                    <div>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">전체 설계 예산 총계</p>
+                        <h3 class="text-lg font-black text-slate-800 mt-1" id="totalDesignAmt">0원</h3>
+                        <p class="text-[10px] text-slate-400 mt-0.5" id="designTaxInfo">공급가액 기준</p>
+                    </div>
+                    <div class="bg-slate-100 p-2.5 rounded-xl text-slate-500">
+                        <i class="fa-solid fa-wallet text-lg"></i>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between hover:shadow-md transition">
+                    <div>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">예상 집행 최저가</p>
+                        <h3 class="text-lg font-black text-emerald-600 mt-1" id="totalMinAmt">0원</h3>
+                        <p class="text-[10px] text-emerald-500/80 mt-0.5" id="minTaxInfo">공급가액 기준</p>
+                    </div>
+                    <div class="bg-emerald-50 p-2.5 rounded-xl text-emerald-600">
+                        <i class="fa-solid fa-tags text-lg"></i>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between hover:shadow-md transition">
+                    <div>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">총 예산 절감액</p>
+                        <h3 class="text-lg font-black text-blue-600 mt-1" id="totalSavingAmt">0원</h3>
+                        <p class="text-[10px] text-blue-500/80 mt-0.5" id="savingPct">0% 절감</p>
+                    </div>
+                    <div class="bg-blue-50 p-2.5 rounded-xl text-blue-600">
+                        <i class="fa-solid fa-hand-holding-dollar text-lg"></i>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between hover:shadow-md transition">
+                    <div>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">최저가 종합 대비율</p>
+                        <h3 class="text-lg font-black text-indigo-600 mt-1" id="averageRate">0%</h3>
+                        <p class="text-[10px] text-indigo-400 mt-0.5">설계가 대비 낙찰비율</p>
+                    </div>
+                    <div class="bg-indigo-50 p-2.5 rounded-xl text-indigo-600">
+                        <i class="fa-solid fa-chart-line text-lg"></i>
+                    </div>
+                </div>
+            </section>
+
+            <!-- (실무 네고 시뮬레이터 & 부가세 제어바) (no-print) -->
+            <section class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-5 no-print">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <!-- 부가세 스위치 -->
+                    <div class="flex items-center space-x-3 shrink-0">
+                        <span class="text-xs font-bold text-slate-700 flex items-center">
+                            <i class="fa-solid fa-percent text-blue-600 mr-2"></i>부가세(VAT) 기준설정
+                        </span>
+                        <div class="inline-flex rounded-lg border border-slate-200 p-1 bg-slate-100">
+                            <button onclick="setVatStatus(false)" id="vatExcludeBtn" class="px-2.5 py-1 rounded text-xs font-bold transition-all bg-white text-slate-800 shadow-sm">
+                                VAT 별도
+                            </button>
+                            <button onclick="setVatStatus(true)" id="vatIncludeBtn" class="px-2.5 py-1 rounded text-xs font-bold transition-all text-slate-500 hover:text-slate-800">
+                                VAT 포함 (10%)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Nego 일괄 할인율 설정 -->
+                    <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-[11px] font-semibold text-slate-400 shrink-0" id="negoLabelV1">업체1 Nego</span>
+                            <div class="relative flex-1">
+                                <input type="number" id="negoV1" min="0" max="99" value="0" oninput="handleNegoInput('negoV1')" class="w-full pr-8 pl-3 py-1 text-xs border border-slate-200 rounded text-right font-bold text-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-400">
+                                <span class="absolute right-3 top-1 text-xs text-slate-400 font-bold">%</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-[11px] font-semibold text-slate-400 shrink-0" id="negoLabelV2">업체2 Nego</span>
+                            <div class="relative flex-1">
+                                <input type="number" id="negoV2" min="0" max="99" value="0" oninput="handleNegoInput('negoV2')" class="w-full pr-8 pl-3 py-1 text-xs border border-slate-200 rounded text-right font-bold text-amber-600 focus:outline-none focus:ring-1 focus:ring-amber-400">
+                                <span class="absolute right-3 top-1 text-xs text-slate-400 font-bold">%</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-[11px] font-semibold text-slate-400 shrink-0" id="negoLabelV3">업체3 Nego</span>
+                            <div class="relative flex-1">
+                                <input type="number" id="negoV3" min="0" max="99" value="0" oninput="handleNegoInput('negoV3')" class="w-full pr-8 pl-3 py-1 text-xs border border-slate-200 rounded text-right font-bold text-purple-600 focus:outline-none focus:ring-1 focus:ring-purple-400">
+                                <span class="absolute right-3 top-1 text-xs text-slate-400 font-bold">%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- (참여 협력업체 기입란) (no-print) -->
+            <section class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-5 no-print">
+                <h3 class="text-xs font-bold text-slate-500 uppercase mb-2 flex items-center">
+                    <i class="fa-solid fa-users-gear mr-1.5 text-indigo-600"></i>협력업체 거래처명 연동 설정
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 font-bold text-xs">업체1</span>
+                        <input type="text" id="vendor1Name" value="A종합상사" oninput="saveVendorNames()" class="w-full pl-12 pr-3 py-1.5 border border-slate-200 rounded font-bold text-xs text-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                    </div>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 font-bold text-xs">업체2</span>
+                        <input type="text" id="vendor2Name" value="B테크닉스" oninput="saveVendorNames()" class="w-full pl-12 pr-3 py-1.5 border border-slate-200 rounded font-bold text-xs text-amber-700 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                    </div>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 font-bold text-xs">업체3</span>
+                        <input type="text" id="vendor3Name" value="C네트웍스" oninput="saveVendorNames()" class="w-full pl-12 pr-3 py-1.5 border border-slate-200 rounded font-bold text-xs text-purple-700 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                    </div>
+                </div>
+            </section>
+
+            <!-- 메인 견적 비교 테이블 카드 -->
+            <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex-1 flex flex-col min-h-[300px]">
+                <div class="p-4 bg-slate-900 text-white flex justify-between items-center no-print">
+                    <h3 class="font-bold text-xs flex items-center">
+                        <i class="fa-solid fa-table-list mr-2 text-blue-400"></i>공종/사양 규격별 견적 비교 및 낙찰 분석표
+                    </h3>
+                    <p class="text-[10px] text-slate-400">설계단가 및 업체단가를 직접 입력하여 실시간 대비율을 비교하십시오. (마이너스 및 비수자 입력은 자동으로 제한 및 포맷팅 처리됩니다)</p>
+                </div>
+                
+                <div class="overflow-x-auto flex-1">
+                    <table class="w-full text-left border-collapse min-w-[1100px] print-full">
+                        <!-- 인쇄 시 균등 가로폭 맞춤 배분을 위한 콜그룹 -->
+                        <colgroup class="hidden print:table-column-group">
+                            <col style="width: 5%;">  <!-- 번호 -->
+                            <col style="width: 17%;"> <!-- 공종명 -->
+                            <col style="width: 12%;"> <!-- 규격 -->
+                            <col style="width: 6%;">  <!-- 수량 -->
+                            <col style="width: 12%;"> <!-- 설계가 -->
+                            <col style="width: 12%;"> <!-- 업체1 -->
+                            <col style="width: 12%;"> <!-- 업체2 -->
+                            <col style="width: 12%;"> <!-- 업체3 -->
+                            <col style="width: 12%;"> <!-- 최저가 -->
+                            <col style="width: 10%;"> <!-- 최저업체 -->
+                        </colgroup>
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 text-[11px] font-bold uppercase border-b border-slate-200 sticky top-0 backdrop-blur z-20">
+                                <th class="p-3 w-12 text-center">번호</th>
+                                <th class="p-3">공종/품명</th>
+                                <th class="p-3 w-28">규격</th>
+                                <th class="p-3 w-14 text-center">수량</th>
+                                <th class="p-3 text-right bg-slate-100 border-r border-slate-200 w-36">설계단가 (원)</th>
+                                <th class="p-3 text-right bg-blue-50/50 w-44" id="tableHeaderV1">A종합상사</th>
+                                <th class="p-3 text-right bg-amber-50/50 w-44" id="tableHeaderV2">B테크닉스</th>
+                                <th class="p-3 text-right bg-purple-50/50 w-44" id="tableHeaderV3">C네트웍스</th>
+                                <th class="p-3 text-right bg-emerald-50 text-emerald-800 font-extrabold w-40">최저단가 (원)</th>
+                                <th class="p-3 text-center bg-emerald-50 text-emerald-800 font-extrabold w-32">최저업체</th>
+                                <th class="p-3 w-12 text-center no-print">삭제</th>
+                            </tr>
+                        </thead>
+                        <tbody id="comparisonTableBody" class="divide-y divide-slate-200 text-xs">
+                            <!-- 견적 행 리스트 주입 -->
+                        </tbody>
+                        <tfoot>
+                            <!-- 소계 (공급가액) -->
+                            <tr class="bg-slate-50 font-bold text-slate-900 border-t border-slate-300 text-xs">
+                                <td colspan="4" class="p-3 text-right text-[10px] uppercase text-slate-400">공급가액 소계</td>
+                                <td id="sumDesign" class="p-3 text-right border-r border-slate-200 font-mono-custom">0</td>
+                                <td id="sumV1" class="p-3 text-right text-blue-700 font-mono-custom">0</td>
+                                <td id="sumV2" class="p-3 text-right text-amber-700 font-mono-custom">0</td>
+                                <td id="sumV3" class="p-3 text-right text-purple-700 font-mono-custom">0</td>
+                                <td id="sumMin" class="p-3 text-right bg-emerald-100/30 text-emerald-800 font-extrabold font-mono-custom">0</td>
+                                <td id="bestMinVendor" class="p-3 text-center bg-emerald-100/30 text-emerald-800 text-[11px] font-bold">-</td>
+                                <td class="no-print"></td>
+                            </tr>
+                            <!-- 부가세 (VAT) -->
+                            <tr class="bg-slate-50 font-bold text-slate-900 border-t border-slate-200 text-xs">
+                                <td colspan="4" class="p-3 text-right text-[10px] uppercase text-slate-400">부가세 (VAT)</td>
+                                <td id="vatDesign" class="p-3 text-right text-slate-500 border-r border-slate-200 font-mono-custom">0</td>
+                                <td id="vatV1" class="p-3 text-right text-slate-500 font-mono-custom">0</td>
+                                <td id="vatV2" class="p-3 text-right text-slate-500 font-mono-custom">0</td>
+                                <td id="vatV3" class="p-3 text-right text-slate-500 font-mono-custom">0</td>
+                                <td id="vatMin" class="p-3 text-right bg-slate-100 text-slate-500 font-mono-custom">0</td>
+                                <td class="bg-slate-100"></td>
+                                <td class="no-print"></td>
+                            </tr>
+                            <!-- 최종 인수가 합계 -->
+                            <tr class="bg-slate-200/50 font-extrabold text-slate-900 border-t-2 border-slate-300 text-xs">
+                                <td colspan="4" class="p-3 text-right text-[11px] uppercase text-slate-500">최종 인수가 합계 (공급가+VAT)</td>
+                                <td id="grandDesign" class="p-3 text-right border-r border-slate-300 font-bold font-mono-custom">0</td>
+                                <td id="grandV1" class="p-3 text-right text-blue-900 font-mono-custom font-bold">0</td>
+                                <td id="grandV2" class="p-3 text-right text-amber-900 font-mono-custom font-bold">0</td>
+                                <td id="grandV3" class="p-3 text-right text-purple-900 font-mono-custom font-bold">0</td>
+                                <td id="grandMin" class="p-3 text-right bg-emerald-100 text-emerald-900 text-sm font-mono-custom font-black">0</td>
+                                <td id="grandBestMinVendor" class="p-3 text-center bg-emerald-100 text-emerald-900 text-[11px] font-black">-</td>
+                                <td class="no-print"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 공사별 비교 및 분석 의견 작성 란 (화면 관리용/인쇄 시 자동 숨김) -->
+            <section class="mt-5 bg-white p-5 rounded-xl shadow-sm border border-slate-200 no-print">
+                <div class="flex items-center justify-between mb-2">
+                    <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center">
+                        <i class="fa-solid fa-comment-dots mr-2 text-blue-600"></i>종합 검토 및 협상 실무 의견
+                    </h4>
+                    <span class="text-[10px] text-slate-400">화면 협의용 작성란입니다. (인쇄 시에는 출력되지 않습니다.)</span>
+                </div>
+                <textarea id="opinionText" oninput="saveOpinion()" placeholder="최저가 선정 사유, 현장 유동성 조건 및 분할 발주 특이사항 등을 여기에 기록하십시오." class="w-full h-24 p-3 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 focus:bg-white transition font-medium"></textarea>
+            </section>
+        </main>
+    </div>
+
+    <!-- UI 가이드 알림창 (Toast) -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs px-4 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 flex items-center space-x-2 z-50">
+        <i class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toastMessage">데이터가 정상적으로 저장되었습니다.</span>
+    </div>
+
+    <!-- 대량 업로드 모달 (Bulk Import) -->
+    <div id="importModal" class="fixed inset-0 bg-slate-900/60 flex items-center justify-center hidden z-50 no-print">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-xl mx-4 overflow-hidden">
+            <div class="bg-slate-950 text-white p-4 flex justify-between items-center">
+                <h3 class="font-bold text-xs uppercase tracking-wider flex items-center">
+                    <i class="fa-solid fa-file-import mr-2 text-blue-500"></i>엑셀 복사/텍스트 대량 일괄 등록
+                </h3>
+                <button onclick="closeImportModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-5">
+                <p class="text-xs text-slate-500 mb-3 leading-relaxed">
+                    엑셀이나 메모장에서 품목을 한 행씩 드래그 복사해서 아래 입력창에 붙여넣어 주세요.<br>
+                    <strong>구분 규격</strong>: [품목명],[규격],[수량],[설계단가] 순으로 쉼표(,) 또는 탭으로 구분합니다.
+                </p>
+                <div class="bg-slate-50 p-2 text-[10px] text-slate-600 font-mono-custom mb-3 rounded border">
+                    예시: 고강도 파일, Ø500, 150, 420000
+                </div>
+                <textarea id="importArea" placeholder="철근, SD400 D19, 45, 980000&#10;모래, 중사, 200, 32000" class="w-full h-44 p-3 font-mono-custom text-xs border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
+                <div class="flex justify-end space-x-2 mt-4">
+                    <button onclick="closeImportModal()" class="px-3 py-1.5 bg-slate-200 text-slate-700 rounded text-xs font-bold hover:bg-slate-300">취소</button>
+                    <button onclick="processBulkImport()" class="px-4 py-1.5 bg-blue-600 text-white rounded text-xs font-bold hover:bg-blue-700">품목 대량 업로드 실행</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 전역 상태 데이터
+        let items = [];
+        let vendors = {
+            v1: "A종합상사",
+            v2: "B테크닉스",
+            v3: "C네트웍스"
+        };
+        let projectInfo = {
+            name: "",
+            manager: "",
+            opinion: "",
+            isVatIncluded: false
+        };
+
+        let sidebarCollapsed = false;
+
+        // 천 단위 쉼표 포맷팅 가공용 유틸리티 (빈 값 허용 처리로 UX 개선)
+        function formatNumberWithCommas(num) {
+            if (num === "") return "";
+            if (num === 0) return "0";
+            if (!num) return "";
+            return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        }
+
+        // 포맷 제거 및 순수 정수 파싱 유틸리티 (음수 방지 및 빈 값 유지 기능 보완)
+        function parseFormattedNumber(val) {
+            if (val === "" || val === undefined || val === null) return "";
+            if (typeof val === 'number') return val >= 0 ? val : 0;
+            const clean = val.replace(/[^0-9]/g, '');
+            if (clean === "") return "";
+            const num = parseFloat(clean);
+            return isNaN(num) || num < 0 ? 0 : num;
+        }
+
+        // 음수 차단 필터 및 숫자 검증 강화
+        function sanitizeInput(val) {
+            if (typeof val === 'string') {
+                val = val.replace(/[^0-9.-]/g, ''); 
+            }
+            const num = parseFloat(val);
+            return isNaN(num) || num < 0 ? 0 : num;
+        }
+
+        // 신규 추가 폼 실시간 간편 쉼표 포맷팅 핸들러 (지울 때 "0" 고착화 버그 해결)
+        function handleSimplePriceInput(input) {
+            let val = input.value;
+            let rawVal = parseFormattedNumber(val);
+            input.value = formatNumberWithCommas(rawVal);
+        }
+
+        // 테이블 셀 실시간 단가 쉼표 연동 및 커서 튕김 제어 핸들러 (빈 값 UX 대응 완료)
+        function handlePriceInput(input, itemId, key) {
+            let cursor = input.selectionStart;
+            let val = input.value;
+            let originalLen = val.length;
+
+            let rawVal = parseFormattedNumber(val);
+
+            // 데이터 동기화 (빈 문자열이 그대로 데이터셋에 남도록 연계)
+            const item = items.find(i => i.id === itemId);
+            if (item) {
+                item[key] = rawVal;
+            }
+
+            // 실시간 리포맷
+            let formatted = formatNumberWithCommas(rawVal);
+            input.value = formatted;
+
+            // 커서 포커스 위치 역산 보정
+            let newLen = formatted.length;
+            let targetCursor = cursor + (newLen - originalLen);
+            
+            // 현재 사용자가 포커스 중인 경우에만 갱신
+            if (input === document.activeElement) {
+                input.setSelectionRange(targetCursor, targetCursor);
+            }
+
+            saveToLocalStorage();
+            calculateAndRenderTotals();
+        }
+
+        // 사이드바 접기/열기 기능
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            sidebarCollapsed = !sidebarCollapsed;
+            if (sidebarCollapsed) {
+                sidebar.style.width = '0px';
+                sidebar.style.opacity = '0';
+                sidebar.style.pointerEvents = 'none';
+            } else {
+                sidebar.style.width = '320px';
+                sidebar.style.opacity = '100';
+                sidebar.style.pointerEvents = 'auto';
+            }
+        }
+
+        // 로컬스토리지 제어
+        function loadFromLocalStorage() {
+            const savedItems = localStorage.getItem('estimate_items_v2.4');
+            const savedVendors = localStorage.getItem('estimate_vendors_v2.4');
+            const savedProject = localStorage.getItem('estimate_project_v2.4');
+
+            if (savedItems) items = JSON.parse(savedItems);
+            if (savedVendors) vendors = JSON.parse(savedVendors);
+            if (savedProject) projectInfo = JSON.parse(savedProject);
+
+            document.getElementById('projectName').value = projectInfo.name || "";
+            document.getElementById('projectManager').value = projectInfo.manager || "";
+            document.getElementById('opinionText').value = projectInfo.opinion || "";
+            document.getElementById('vendor1Name').value = vendors.v1 || "A종합상사";
+            document.getElementById('vendor2Name').value = vendors.v2 || "B테크닉스";
+            document.getElementById('vendor3Name').value = vendors.v3 || "C네트웍스";
+
+            syncPrintHeader();
+        }
+
+        function saveToLocalStorage() {
+            localStorage.setItem('estimate_items_v2.4', JSON.stringify(items));
+            localStorage.setItem('estimate_vendors_v2.4', JSON.stringify(vendors));
+            localStorage.setItem('estimate_project_v2.4', JSON.stringify(projectInfo));
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').innerText = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2000);
+        }
+
+        function syncPrintHeader() {
+            document.getElementById('negoLabelV1').innerText = `${vendors.v1} Nego`;
+            document.getElementById('negoLabelV2').innerText = `${vendors.v2} Nego`;
+            document.getElementById('negoLabelV3').innerText = `${vendors.v3} Nego`;
+        }
+
+        function saveProjectInfo() {
+            projectInfo.name = document.getElementById('projectName').value;
+            projectInfo.manager = document.getElementById('projectManager').value;
+            saveToLocalStorage();
+        }
+
+        function saveOpinion() {
+            projectInfo.opinion = document.getElementById('opinionText').value;
+            saveToLocalStorage();
+        }
+
+        function saveVendorNames() {
+            vendors.v1 = document.getElementById('vendor1Name').value || "업체1";
+            vendors.v2 = document.getElementById('vendor2Name').value || "업체2";
+            vendors.v3 = document.getElementById('vendor3Name').value || "업체3";
+
+            saveToLocalStorage();
+            syncPrintHeader();
+            updateUI();
+        }
+
+        function setVatStatus(isIncluded) {
+            projectInfo.isVatIncluded = isIncluded;
+            const excludeBtn = document.getElementById('vatExcludeBtn');
+            const includeBtn = document.getElementById('vatIncludeBtn');
+
+            if (isIncluded) {
+                includeBtn.classList.add('bg-white', 'text-slate-800', 'shadow-sm');
+                includeBtn.classList.remove('text-slate-500');
+                excludeBtn.classList.remove('bg-white', 'text-slate-800', 'shadow-sm');
+                excludeBtn.classList.add('text-slate-500');
+                document.getElementById('designTaxInfo').innerText = "총합세액 포함 금액";
+                document.getElementById('minTaxInfo').innerText = "총합세액 포함 금액";
+            } else {
+                excludeBtn.classList.add('bg-white', 'text-slate-800', 'shadow-sm');
+                excludeBtn.classList.remove('text-slate-500');
+                includeBtn.classList.remove('bg-white', 'text-slate-800', 'shadow-sm');
+                includeBtn.classList.add('text-slate-500');
+                document.getElementById('designTaxInfo').innerText = "공급가액 기준";
+                document.getElementById('minTaxInfo').innerText = "공급가액 기준";
+            }
+
+            saveToLocalStorage();
+            updateUI();
+            showToast(isIncluded ? "세율 10% 추가 포함 총액 기준으로 대조 연산됩니다." : "공급가액 기준으로 연산 모드가 복구되었습니다.");
+        }
+
+        function handleNegoInput(negoId) {
+            const inputEl = document.getElementById(negoId);
+            inputEl.value = sanitizeInput(inputEl.value);
+            updateUI();
+        }
+
+        // 샘플 데이터 복원
+        function loadSampleData(silent = false) {
+            projectInfo = {
+                name: "강릉 스마트 인프라 신축공사 2차",
+                manager: "김민재 과장",
+                opinion: "스마트인프라 자재비 분석 대조 현황 의견입니다.\nB테크닉스가 전체 총액 대비 최저 수주가 자격을 가지지만, 보도블록 품목의 경우 동해종합조달의 공급 조건이 더 우수하므로 자재 특성에 따른 분할 지출 계약안을 추천합니다.",
+                isVatIncluded: false
+            };
+
+            vendors = {
+                v1: "강원건재상사",
+                v2: "삼척스틸산업",
+                v3: "동해종합조달"
+            };
+
+            items = [
+                { id: "1", name: "고강도 콘크리트 파일 (PHC)", spec: "Ø500, L=12m", qty: 150, designPrice: 420000, v1Price: 410000, v2Price: 395000, v3Price: 430000 },
+                { id: "2", name: "구조용 이형철근", spec: "SD400 D19", qty: 45, designPrice: 980000, v1Price: 950000, v2Price: 960000, v3Price: 940000 },
+                { id: "3", name: "HDPE 이중벽 하수관", spec: "D300mm", qty: 500, designPrice: 35000, v1Price: 31000, v2Price: 34000, v3Price: 33500 },
+                { id: "4", name: "고강도 보도블록 자재", spec: "투수콘크리트 60T", qty: 1200, designPrice: 28000, v1Price: 26000, v2Price: 25000, v3Price: 27500 }
+            ];
+
+            document.getElementById('projectName').value = projectInfo.name;
+            document.getElementById('projectManager').value = projectInfo.manager;
+            document.getElementById('opinionText').value = projectInfo.opinion;
+            document.getElementById('vendor1Name').value = vendors.v1;
+            document.getElementById('vendor2Name').value = vendors.v2;
+            document.getElementById('vendor3Name').value = vendors.v3;
+
+            setVatStatus(false);
+            saveToLocalStorage();
+            updateUI();
+
+            if (!silent) {
+                showToast("현업에서 통용되는 토목/설비 비교 자재 샘플이 탑재되었습니다.");
+            }
+        }
+
+        function clearAllData() {
+            if (confirm("경고: 작성된 모든 자재 정보와 가공 단가가 영구 삭제됩니다.\n진행하시겠습니까?")) {
+                items = [];
+                vendors = { v1: "A종합상사", v2: "B테크닉스", v3: "C네트웍스" };
+                projectInfo = { name: "", manager: "", opinion: "", isVatIncluded: false };
+                
+                document.getElementById('projectName').value = "";
+                document.getElementById('projectManager').value = "";
+                document.getElementById('opinionText').value = "";
+                document.getElementById('vendor1Name').value = "A종합상사";
+                document.getElementById('vendor2Name').value = "B테크닉스";
+                document.getElementById('vendor3Name').value = "C네트웍스";
+                document.getElementById('negoV1').value = "0";
+                document.getElementById('negoV2').value = "0";
+                document.getElementById('negoV3').value = "0";
+
+                saveToLocalStorage();
+                updateUI();
+                showToast("데이터베이스가 완벽히 빈 상태로 초기화되었습니다.");
+            }
+        }
+
+        function handleAddItem(e) {
+            e.preventDefault();
+
+            const name = document.getElementById('newItemName').value.trim();
+            const spec = document.getElementById('newItemSpec').value.trim() || "-";
+            const qty = sanitizeInput(document.getElementById('newItemQty').value);
+            const designPrice = parseFormattedNumber(document.getElementById('newItemDesignPrice').value);
+
+            if (qty <= 0) return;
+
+            const newItem = {
+                id: Date.now().toString(),
+                name,
+                spec,
+                qty,
+                designPrice: designPrice === "" ? 0 : designPrice,
+                v1Price: 0,
+                v2Price: 0,
+                v3Price: 0
+            };
+
+            items.push(newItem);
+            saveToLocalStorage();
+            updateUI();
+
+            document.getElementById('newItemName').value = "";
+            document.getElementById('newItemSpec').value = "";
+            document.getElementById('newItemQty').value = "";
+            document.getElementById('newItemDesignPrice').value = "";
+            document.getElementById('newItemName').focus();
+
+            showToast(`[${name}] 신규 추가 완료.`);
+        }
+
+        function deleteItem(id, name) {
+            items = items.filter(item => item.id !== id);
+            saveToLocalStorage();
+            updateUI();
+            showToast(`[${name}] 목록에서 삭제되었습니다.`);
+        }
+
+        function openImportModal() {
+            document.getElementById('importModal').classList.remove('hidden');
+        }
+        function closeImportModal() {
+            document.getElementById('importModal').classList.add('hidden');
+            document.getElementById('importArea').value = "";
+        }
+
+        function processBulkImport() {
+            const rawText = document.getElementById('importArea').value;
+            if (!rawText.trim()) {
+                alert("업로드할 공종 목록을 먼저 붙여넣어 주세요.");
+                return;
+            }
+
+            const lines = rawText.split('\n');
+            let successCount = 0;
+
+            lines.forEach(line => {
+                if (!line.trim()) return;
+                
+                let parts = [];
+                if (line.includes('\t')) {
+                    parts = line.split('\t');
+                } else if (line.includes(',')) {
+                    parts = line.split(',');
+                } else {
+                    parts = [line];
+                }
+
+                if (parts.length > 0 && parts[0].trim()) {
+                    const name = parts[0].trim();
+                    const spec = parts[1] ? parts[1].trim() : "일반사양";
+                    const qty = parts[2] ? sanitizeInput(parts[2].replace(/[^0-9.]/g, '')) || 1 : 1;
+                    const designPrice = parts[3] ? parseFormattedNumber(parts[3]) || 0 : 0;
+
+                    items.push({
+                        id: (Date.now() + Math.random()).toString(),
+                        name,
+                        spec,
+                        qty,
+                        designPrice: designPrice === "" ? 0 : designPrice,
+                        v1Price: 0,
+                        v2Price: 0,
+                        v3Price: 0
+                    });
+                    successCount++;
+                }
+            });
+
+            if (successCount > 0) {
+                saveToLocalStorage();
+                updateUI();
+                closeImportModal();
+                showToast(`정상적으로 ${successCount}건의 공종이 대량 추가되었습니다.`);
+            } else {
+                alert("형식 파싱 실패. 예제를 참고하여 다시 시도해 주세요.");
+            }
+        }
+
+        // 실시간 연동 합계 계산 (빈 입력방어 백그라운드 적용 완료)
+        function calculateAndRenderTotals() {
+            const negoV1 = parseFloat(document.getElementById('negoV1').value) || 0;
+            const negoV2 = parseFloat(document.getElementById('negoV2').value) || 0;
+            const negoV3 = parseFloat(document.getElementById('negoV3').value) || 0;
+
+            let sumDesign = 0;
+            let sumV1 = 0;
+            let sumV2 = 0;
+            let sumV3 = 0;
+            let sumMin = 0;
+
+            const getPct = (vPrice, dPrice) => {
+                if (!vPrice || !dPrice) return '-';
+                return ((vPrice / dPrice) * 100).toFixed(1) + '%';
+            };
+
+            items.forEach(item => {
+                const qty = item.qty;
+                
+                // 빈 값 대비 방어 구문
+                const curDesignPrice = item.designPrice === "" ? 0 : item.designPrice;
+                const curV1Price = item.v1Price === "" ? 0 : item.v1Price;
+                const curV2Price = item.v2Price === "" ? 0 : item.v2Price;
+                const curV3Price = item.v3Price === "" ? 0 : item.v3Price;
+
+                const dTot = curDesignPrice * qty;
+                sumDesign += dTot;
+
+                const realV1Price = curV1Price * (1 - negoV1 / 100);
+                const realV2Price = curV2Price * (1 - negoV2 / 100);
+                const realV3Price = curV3Price * (1 - negoV3 / 100);
+
+                const v1Tot = realV1Price * qty;
+                const v2Tot = realV2Price * qty;
+                const v3Tot = realV3Price * qty;
+
+                sumV1 += v1Tot;
+                sumV2 += v2Tot;
+                sumV3 += v3Tot;
+
+                let priceList = [];
+                if (curV1Price > 0) priceList.push({ name: vendors.v1, price: realV1Price, total: v1Tot, key: 'v1' });
+                if (curV2Price > 0) priceList.push({ name: vendors.v2, price: realV2Price, total: v2Tot, key: 'v2' });
+                if (curV3Price > 0) priceList.push({ name: vendors.v3, price: realV3Price, total: v3Tot, key: 'v3' });
+
+                let itemMin = 0;
+                let bestVendor = "-";
+
+                if (priceList.length > 0) {
+                    priceList.sort((a,b) => a.price - b.price);
+                    itemMin = priceList[0].total;
+                    bestVendor = priceList[0].name;
+                }
+                sumMin += itemMin;
+
+                // 동적 개별 노드 변경 (Focus 아웃 방지)
+                const dPrintEl = document.getElementById(`dPrint_${item.id}`);
+                if (dPrintEl) dPrintEl.innerText = Math.round(curDesignPrice).toLocaleString() + '원';
+                const dTotEl = document.getElementById(`dTot_${item.id}`);
+                if (dTotEl) dTotEl.innerText = `총: ${dTot.toLocaleString()}원`;
+
+                ['v1', 'v2', 'v3'].forEach(v => {
+                    const priceVal = v === 'v1' ? realV1Price : v === 'v2' ? realV2Price : realV3Price;
+                    const totVal = v === 'v1' ? v1Tot : v === 'v2' ? v2Tot : v3Tot;
+                    const origPrice = v === 'v1' ? curV1Price : v === 'v2' ? curV2Price : curV3Price;
+                    
+                    const printEl = document.getElementById(`${v}Print_${item.id}`);
+                    if (printEl) printEl.innerText = Math.round(priceVal).toLocaleString() + '원';
+                    
+                    const totEl = document.getElementById(`${v}Tot_${item.id}`);
+                    if (totEl) totEl.innerText = `총: ${Math.round(totVal).toLocaleString()}원`;
+
+                    const pctEl = document.getElementById(`${v}Pct_${item.id}`);
+                    if (pctEl) pctEl.innerText = `대비율: ${getPct(priceVal, curDesignPrice)}`;
+
+                    // 인쇄물 전용 대비율 텍스트 블록
+                    const printPctEl = document.getElementById(`${v}PrintPct_${item.id}`);
+                    if (printPctEl) printPctEl.innerText = `대비: ${getPct(priceVal, curDesignPrice)}`;
+
+                    // 하이라이팅 적용
+                    const tdEl = document.getElementById(`td_${v}_${item.id}`);
+                    if (tdEl) {
+                        const isMin = priceList.length > 0 && priceList[0].key === v && origPrice > 0;
+                        if (isMin) {
+                            tdEl.className = "p-3 text-right bg-emerald-100/80 text-emerald-950 font-bold border-2 border-emerald-500/30 shadow-inner scale-105 transition-all duration-150";
+                        } else {
+                            const bgClass = v === 'v1' ? 'bg-blue-50/10' : v === 'v2' ? 'bg-amber-50/10' : 'bg-purple-50/10';
+                            tdEl.className = `p-3 text-right ${bgClass} transition-all duration-150`;
+                        }
+                    }
+                });
+
+                // 최저가 영역 갱신
+                const minSingleEl = document.getElementById(`minSingle_${item.id}`);
+                if (minSingleEl) minSingleEl.innerText = qty > 0 ? Math.round(itemMin / qty).toLocaleString() : '0';
+                const minTotEl = document.getElementById(`minTot_${item.id}`);
+                if (minTotEl) minTotEl.innerText = `${Math.round(itemMin).toLocaleString()}원`;
+                const minVendorEl = document.getElementById(`minVendor_${item.id}`);
+                if (minVendorEl) minVendorEl.innerHTML = `<span class="inline-block bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full border border-emerald-300 font-bold scale-95">${bestVendor}</span>`;
+            });
+
+            const isVatIncluded = projectInfo.isVatIncluded;
+
+            // 1. 공급가 소계
+            document.getElementById('sumDesign').innerText = Math.round(sumDesign).toLocaleString() + '원';
+            document.getElementById('sumV1').innerText = Math.round(sumV1).toLocaleString() + '원';
+            document.getElementById('sumV2').innerText = Math.round(sumV2).toLocaleString() + '원';
+            document.getElementById('sumV3').innerText = Math.round(sumV3).toLocaleString() + '원';
+            document.getElementById('sumMin').innerText = Math.round(sumMin).toLocaleString() + '원';
+
+            // 2. 부가세 연산
+            let vatDesign = isVatIncluded ? Math.round(sumDesign - sumDesign / 1.1) : Math.round(sumDesign * 0.1);
+            let vatV1 = isVatIncluded ? Math.round(sumV1 - sumV1 / 1.1) : Math.round(sumV1 * 0.1);
+            let vatV2 = isVatIncluded ? Math.round(sumV2 - sumV2 / 1.1) : Math.round(sumV2 * 0.1);
+            let vatV3 = isVatIncluded ? Math.round(sumV3 - sumV3 / 1.1) : Math.round(sumV3 * 0.1);
+            let vatMin = isVatIncluded ? Math.round(sumMin - sumMin / 1.1) : Math.round(sumMin * 0.1);
+
+            document.getElementById('vatDesign').innerText = vatDesign.toLocaleString() + '원';
+            document.getElementById('vatV1').innerText = vatV1.toLocaleString() + '원';
+            document.getElementById('vatV2').innerText = vatV2.toLocaleString() + '원';
+            document.getElementById('vatV3').innerText = vatV3.toLocaleString() + '원';
+            document.getElementById('vatMin').innerText = vatMin.toLocaleString() + '원';
+
+            // 3. 최종 총계
+            let grandDesign = isVatIncluded ? Math.round(sumDesign) : Math.round(sumDesign + vatDesign);
+            let grandV1 = isVatIncluded ? Math.round(sumV1) : Math.round(sumV1 + vatV1);
+            let grandV2 = isVatIncluded ? Math.round(sumV2) : Math.round(sumV2 + vatV2);
+            let grandV3 = isVatIncluded ? Math.round(sumV3) : Math.round(sumV3 + vatV3);
+            let grandMin = isVatIncluded ? Math.round(sumMin) : Math.round(sumMin + vatMin);
+
+            document.getElementById('grandDesign').innerText = grandDesign.toLocaleString() + '원';
+            document.getElementById('grandV1').innerText = grandV1.toLocaleString() + '원';
+            document.getElementById('grandV2').innerText = grandV2.toLocaleString() + '원';
+            document.getElementById('grandV3').innerText = grandV3.toLocaleString() + '원';
+            document.getElementById('grandMin').innerText = grandMin.toLocaleString() + '원';
+
+            // 대시보드 카드 연동
+            document.getElementById('totalDesignAmt').innerText = grandDesign.toLocaleString() + '원';
+            document.getElementById('totalMinAmt').innerText = grandMin.toLocaleString() + '원';
+
+            const saving = grandDesign - grandMin;
+            document.getElementById('totalSavingAmt').innerText = (saving > 0 ? saving.toLocaleString() : 0) + '원';
+            
+            let savingPct = 0;
+            if (grandDesign > 0) {
+                savingPct = ((saving / grandDesign) * 100).toFixed(1);
+            }
+            document.getElementById('savingPct').innerText = `${savingPct}% 절약 달성`;
+
+            let avgRate = 0;
+            if (grandDesign > 0) {
+                avgRate = ((grandMin / grandDesign) * 100).toFixed(1);
+            }
+            document.getElementById('averageRate').innerText = avgRate + '%';
+
+            let bestVendor = "-";
+            let minTotal = Infinity;
+            if (sumV1 > 0 && sumV1 < minTotal) { minTotal = sumV1; bestVendor = vendors.v1; }
+            if (sumV2 > 0 && sumV2 < minTotal) { minTotal = sumV2; bestVendor = vendors.v2; }
+            if (sumV3 > 0 && sumV3 < minTotal) { minTotal = sumV3; bestVendor = vendors.v3; }
+            
+            document.getElementById('bestMinVendor').innerText = bestVendor;
+            document.getElementById('grandBestMinVendor').innerText = bestVendor;
+        }
+
+        // 전체 화면 리프레시 렌더링
+        function updateUI() {
+            // 사이드바 및 헤더 싱크
+            document.getElementById('tableHeaderV1').innerText = vendors.v1;
+            document.getElementById('tableHeaderV2').innerText = vendors.v2;
+            document.getElementById('tableHeaderV3').innerText = vendors.v3;
+
+            // 실시간 검색 키워드
+            const keyword = document.getElementById('searchKeyword').value.toLowerCase().trim();
+
+            // 필터링 적용된 품목 리스트업
+            const filteredItems = items.filter(item => {
+                return item.name.toLowerCase().includes(keyword) || 
+                       item.spec.toLowerCase().includes(keyword);
+            });
+
+            document.getElementById('itemCount').innerText = items.length;
+
+            // 1. 좌측 간략 목록 주입
+            const itemList = document.getElementById('itemList');
+            itemList.innerHTML = "";
+
+            if (filteredItems.length === 0) {
+                itemList.innerHTML = `
+                    <div class="p-8 text-center text-slate-400 text-xs">
+                        <i class="fa-solid fa-folder-open text-2xl mb-2"></i>
+                        공종 및 자재가 없습니다.
+                    </div>
+                `;
+            } else {
+                filteredItems.forEach((item, index) => {
+                    const li = document.createElement('li');
+                    li.className = "p-3 hover:bg-slate-50 transition flex items-center justify-between";
+                    
+                    const curDesignPrice = item.designPrice === "" ? 0 : item.designPrice;
+                    
+                    li.innerHTML = `
+                        <div class="min-w-0 flex-1 pr-2">
+                            <p class="text-[10px] text-slate-400 font-bold">#${index+1} / ${item.spec || '일반'}</p>
+                            <h4 class="text-xs font-bold text-slate-700 truncate">${item.name}</h4>
+                            <p class="text-[10px] text-slate-500 mt-0.5">수량: ${item.qty} | 설계단가: ${curDesignPrice.toLocaleString()}원</p>
+                        </div>
+                        <button onclick="deleteItem('${item.id}', '${item.name}')" class="text-slate-300 hover:text-rose-500 transition-colors">
+                            <i class="fa-solid fa-trash-can text-xs"></i>
+                        </button>
+                    `;
+                    itemList.appendChild(li);
+                });
+            }
+
+            // 2. 우측 세부 비교표 주입 (대비율 명시 보강 및 설계단가 수정 기능 적용)
+            const tableBody = document.getElementById('comparisonTableBody');
+            tableBody.innerHTML = "";
+
+            if (items.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="11" class="p-12 text-center text-slate-400 text-xs">
+                            <i class="fa-solid fa-rectangle-list text-3xl mb-3 block"></i>
+                            왼쪽 등록란 또는 업로더를 이용하여 품목을 기입해 주십시오.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                items.forEach((item, index) => {
+                    // 키워드가 존재하고 매칭되지 않는 경우 테이블에서 감추되, 계산은 포함시킴 (선택적 가시성 보장)
+                    if (keyword && !item.name.toLowerCase().includes(keyword) && !item.spec.toLowerCase().includes(keyword)) {
+                        return; // 테이블 뷰에서만 스킵
+                    }
+
+                    const qty = item.qty;
+
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-50 transition border-b border-slate-100";
+                    tr.innerHTML = `
+                        <td class="p-3 text-center text-slate-400 font-bold">${index + 1}</td>
+                        <td class="p-3">
+                            <div class="font-bold text-slate-900 text-xs">${item.name}</div>
+                        </td>
+                        <td class="p-3">
+                            <span class="text-[10px] text-slate-500 block truncate max-w-[150px] font-semibold">${item.spec}</span>
+                        </td>
+                        <td class="p-3 text-center font-bold text-slate-700">${qty}</td>
+                        
+                        <!-- 설계단가 (인풋 수정 가능) -->
+                        <td class="p-3 text-right bg-slate-50 border-r border-slate-200">
+                            <div class="flex items-center justify-end space-x-1">
+                                <span class="text-[9px] text-slate-500 font-bold no-print">원</span>
+                                <input type="text" id="designPriceInput_${item.id}" value="${formatNumberWithCommas(item.designPrice)}" oninput="handlePriceInput(this, '${item.id}', 'designPrice')" class="w-24 text-right px-1.5 py-1 text-xs border border-slate-300 rounded focus:ring-2 focus:ring-slate-500 no-print font-bold text-slate-800" placeholder="0">
+                                <span id="dPrint_${item.id}" class="hidden print:inline font-bold">0원</span>
+                            </div>
+                            <div id="dTot_${item.id}" class="text-[10px] text-slate-400 mt-1 font-medium">총: 0원</div>
+                        </td>
+
+                        <!-- 업체1 -->
+                        <td id="td_v1_${item.id}" class="p-3 bg-blue-50/10 text-right transition-all duration-150 font-semibold">
+                            <div class="flex items-center justify-end space-x-1">
+                                <span class="text-[9px] text-blue-500 font-bold no-print">원</span>
+                                <input type="text" value="${formatNumberWithCommas(item.v1Price)}" oninput="handlePriceInput(this, '${item.id}', 'v1Price')" class="w-24 text-right px-1.5 py-1 text-xs border border-slate-200 rounded focus:ring-2 focus:ring-blue-500 no-print" placeholder="단가">
+                                <span id="v1Print_${item.id}" class="hidden print:inline font-semibold">0원</span>
+                            </div>
+                            <div id="v1Tot_${item.id}" class="text-[11px] text-slate-600 font-medium mt-1">총: 0원</div>
+                            <div id="v1Pct_${item.id}" class="text-[9px] text-slate-500 font-bold mt-0.5 no-print">대비율: -</div>
+                            <div id="v1PrintPct_${item.id}" class="hidden print:block text-[9.5px] font-black mt-1 print-contrast">대비: -</div>
+                        </td>
+
+                        <!-- 업체2 -->
+                        <td id="td_v2_${item.id}" class="p-3 bg-amber-50/10 text-right transition-all duration-150 font-semibold">
+                            <div class="flex items-center justify-end space-x-1">
+                                <span class="text-[9px] text-amber-500 font-bold no-print">원</span>
+                                <input type="text" value="${formatNumberWithCommas(item.v2Price)}" oninput="handlePriceInput(this, '${item.id}', 'v2Price')" class="w-24 text-right px-1.5 py-1 text-xs border border-slate-200 rounded focus:ring-2 focus:ring-amber-500 no-print" placeholder="단가">
+                                <span id="v2Print_${item.id}" class="hidden print:inline font-semibold">0원</span>
+                            </div>
+                            <div id="v2Tot_${item.id}" class="text-[11px] text-slate-600 font-medium mt-1">총: 0원</div>
+                            <div id="v2Pct_${item.id}" class="text-[9px] text-slate-500 font-bold mt-0.5 no-print">대비율: -</div>
+                            <div id="v2PrintPct_${item.id}" class="hidden print:block text-[9.5px] font-black mt-1 print-contrast">대비: -</div>
+                        </td>
+
+                        <!-- 업체3 -->
+                        <td id="td_v3_${item.id}" class="p-3 bg-purple-50/10 text-right transition-all duration-150 font-semibold">
+                            <div class="flex items-center justify-end space-x-1">
+                                <span class="text-[9px] text-purple-500 font-bold no-print">원</span>
+                                <input type="text" value="${formatNumberWithCommas(item.v3Price)}" oninput="handlePriceInput(this, '${item.id}', 'v3Price')" class="w-24 text-right px-1.5 py-1 text-xs border border-slate-200 rounded focus:ring-2 focus:ring-purple-500 no-print" placeholder="단가">
+                                <span id="v3Print_${item.id}" class="hidden print:inline font-semibold">0원</span>
+                            </div>
+                            <div id="v3Tot_${item.id}" class="text-[11px] text-slate-600 font-medium mt-1">총: 0원</div>
+                            <div id="v3Pct_${item.id}" class="text-[9px] text-slate-500 font-bold mt-0.5 no-print">대비율: -</div>
+                            <div id="v3PrintPct_${item.id}" class="hidden print:block text-[9.5px] font-black mt-1 print-contrast">대비: -</div>
+                        </td>
+
+                        <!-- 최저가 -->
+                        <td class="p-3 text-right bg-emerald-50 text-emerald-950 font-extrabold text-xs">
+                            <div id="minSingle_${item.id}">0</div>
+                            <div id="minTot_${item.id}" class="text-[10px] text-slate-500 font-normal mt-0.5 font-mono-custom">0원</div>
+                        </td>
+
+                        <!-- 최저업체 -->
+                        <td id="minVendor_${item.id}" class="p-3 text-center bg-emerald-50 text-emerald-950 text-xs">
+                            -
+                        </td>
+
+                        <!-- 삭제 액션 -->
+                        <td class="p-3 text-center no-print">
+                            <button onclick="deleteItem('${item.id}', '${item.name}')" class="text-slate-300 hover:text-rose-500 transition-colors">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </td>
+                    `;
+                    tableBody.appendChild(tr);
+                });
+            }
+
+            calculateAndRenderTotals();
+        }
+
+        // 전체 내역 CSV 파일로 일괄 출력 저장 (단위 열 헤더 및 속성 제거)
+        function exportToCSV() {
+            if (items.length === 0) {
+                showToast("출력할 내역 데이터가 존재하지 않습니다.");
+                return;
+            }
+
+            // UTF-8 BOM 인코딩 깨짐 방지용 헤더
+            let csvContent = "\uFEFF";
+            
+            csvContent += `현장 자재/공종 견적 종합 비교 분석표\r\n`;
+            csvContent += `공사명,${projectInfo.name || "미정"}\r\n`;
+            csvContent += `담당 실무자,${projectInfo.manager || "미정"}\r\n`;
+            csvContent += `부가세 적용구분,${projectInfo.isVatIncluded ? "VAT 포함 (10%)" : "VAT 별도"}\r\n\r\n`;
+
+            // 테이블 구조 헤더 구성
+            csvContent += `번호,공종/품목명,규격,수량,설계단가,설계합계,${vendors.v1}단가,${vendors.v1}합계,${vendors.v2}단가,${vendors.v2}합계,${vendors.v3}단가,${vendors.v3}합계,최저자재단가,최저합계,최저낙찰우점사\r\n`;
+
+            items.forEach((item, idx) => {
+                const qty = item.qty;
+                
+                // 데이터 정제용 안전값 바인딩
+                const dPrice = item.designPrice === "" ? 0 : item.designPrice;
+                const v1Price = item.v1Price === "" ? 0 : item.v1Price;
+                const v2Price = item.v2Price === "" ? 0 : item.v2Price;
+                const v3Price = item.v3Price === "" ? 0 : item.v3Price;
+
+                const dTot = dPrice * qty;
+                const v1Tot = v1Price * qty;
+                const v2Tot = v2Price * qty;
+                const v3Tot = v3Price * qty;
+
+                let validPrices = [];
+                if (v1Price > 0) validPrices.push({ name: vendors.v1, prc: v1Price });
+                if (v2Price > 0) validPrices.push({ name: vendors.v2, prc: v2Price });
+                if (v3Price > 0) validPrices.push({ name: vendors.v3, prc: v3Price });
+
+                let minPrc = 0;
+                let minTot = 0;
+                let minName = "-";
+
+                if (validPrices.length > 0) {
+                    validPrices.sort((a,b) => a.prc - b.prc);
+                    minPrc = validPrices[0].prc;
+                    minTot = minPrc * qty;
+                    minName = validPrices[0].name;
+                }
+
+                csvContent += `${idx+1},"${item.name}","${item.spec}",${qty},${dPrice},${dTot},${v1Price},${v1Tot},${v2Price},${v2Tot},${v3Price},${v3Tot},${minPrc},${minTot},"${minName}"\r\n`;
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            
+            link.setAttribute("href", url);
+            const fileName = `견적비교분석_${(projectInfo.name ? projectInfo.name.replace(/\s+/g, '_') : "미지정공사")}.csv`;
+            link.setAttribute("download", fileName);
+            link.style.visibility = 'hidden';
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            showToast("엑셀 호환 CSV 파일 다운로드 완료.");
+        }
+    </script>
+</body>
+</html>
